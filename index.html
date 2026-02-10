@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SYSTEM ZERO 09: SURVIVAL CLOCK</title>
+    <title>SYSTEM ZERO 09</title>
     <style>
         :root {
             --bg-color: #050505;
@@ -172,6 +172,15 @@
         .btn-danger { color: var(--alert-red); border-color: var(--alert-red); }
         .btn-danger:hover { background: var(--alert-red); color: #000; }
         .btn-disabled { opacity: 0.3; cursor: not-allowed; }
+        
+        .btn-mini {
+            font-size: 0.8rem;
+            padding: 5px;
+            margin-top: 20px;
+            border-style: dashed;
+            opacity: 0.7;
+        }
+        .btn-mini:hover { opacity: 1; }
 
     </style>
 </head>
@@ -233,6 +242,9 @@
         <div class="timer-huge" id="timerDisplay">50:00</div>
         
         <button class="btn btn-danger" onclick="triggerBreak()">EMERGENCY BREAK (休憩)</button>
+        
+        <button class="btn btn-mini" onclick="openMiniMode()">⧉ OPEN MINI-COCKPIT</button>
+
         <div class="disclaimer-small">MONITORING VITALS... STAY HYDRATED.</div>
     </div>
 
@@ -260,6 +272,7 @@
         let timeLeft = 50 * 60;
         let totalTime = 50 * 60;
         let elapsedSeconds = 0;
+        let currentRisk = 1.0;
 
         // --- PRESCRIPTION DATABASE (Evidence Based) ---
         const prescriptions = {
@@ -291,15 +304,12 @@
         }
 
         function startSystem() {
-            // Get Inputs
             config.age = parseInt(document.getElementById('userAge').value);
             config.sex = document.getElementById('userSex').value;
             
-            // Switch Screen
             document.getElementById('setupScreen').style.display = 'none';
             document.getElementById('mainScreen').style.display = 'block';
             
-            // Init Timer & Risk
             timeLeft = 50 * 60;
             elapsedSeconds = 0;
             updateTimerDisplay();
@@ -317,33 +327,32 @@
         function updateTimerDisplay() {
             const m = Math.floor(timeLeft / 60).toString().padStart(2, '0');
             const s = (timeLeft % 60).toString().padStart(2, '0');
-            document.getElementById('timerDisplay').innerText = `${m}:${s}`;
+            const timeString = `${m}:${s}`;
+            
+            document.getElementById('timerDisplay').innerText = timeString;
+            
+            // TITLE SYNC (ブラウザのタブに時間を表示)
+            document.title = `${timeString} | Risk: ${currentRisk.toFixed(1)}x`;
         }
 
         function updateRisk() {
-            // Risk Calculation Logic (Simulation)
-            // Base Risk: Increases with time
-            let baseRisk = 1.0 + (elapsedSeconds / 3600) * 0.5; // +0.5x per hour
-            
-            // Multipliers
-            if (config.habits.smoke) baseRisk *= 1.5; // ASO/Vascular risk
-            if (config.habits.sugar) baseRisk *= 1.2; // Diabetes/Viscosity
-            if (config.habits.junk) baseRisk *= 1.2; // Lipid/Plaque
+            let baseRisk = 1.0 + (elapsedSeconds / 3600) * 0.5; 
+            if (config.habits.smoke) baseRisk *= 1.5; 
+            if (config.habits.sugar) baseRisk *= 1.2; 
+            if (config.habits.junk) baseRisk *= 1.2; 
 
-            // Estimated Medical Cost (Simulation based on stroke rehab costs)
-            // Base: ¥100 per minute of sedentary "debt"
+            currentRisk = baseRisk;
+
             let cost = Math.floor(elapsedSeconds / 60 * 100); 
             if (config.habits.smoke) cost *= 2;
-            if (baseRisk > 2.0) cost *= 5; // Exponential risk
+            if (baseRisk > 2.0) cost *= 5; 
 
-            // Display
             document.getElementById('riskCounter').innerText = baseRisk.toFixed(2) + "x";
             
             if (baseRisk > 1.5) {
                 document.getElementById('riskCounter').classList.add('risk-bad');
             }
             
-            // Cost Format
             document.getElementById('lossCounter').innerText = "¥-" + cost.toLocaleString();
         }
 
@@ -351,22 +360,17 @@
             clearInterval(timerInterval);
             document.getElementById('mainScreen').style.display = 'none';
             document.getElementById('breakScreen').style.display = 'block';
+            document.title = "⚠ CRITICAL BREAK REQUIRED"; // Tab Alert
             
-            // GACHA LOGIC
             let pool = [];
-            // Add General
             pool = pool.concat(prescriptions.general);
-            // Add Sex specific
             if (config.sex === 'male') pool = pool.concat(prescriptions.male);
             else if (config.sex === 'female') pool = pool.concat(prescriptions.female);
-            else pool = pool.concat(prescriptions.general); // General gets double dose if chosen
-            // Randomly add Mental
+            else pool = pool.concat(prescriptions.general); 
             if (Math.random() > 0.7) pool = pool.concat(prescriptions.mental);
 
-            // Draw One
             const result = pool[Math.floor(Math.random() * pool.length)];
 
-            // Render
             const html = `
                 <div class="mission-title">MISSION: ${result.title}</div>
                 <div class="mission-benefit">${result.benefit}</div>
@@ -388,7 +392,6 @@
         }
 
         function restartSystem() {
-            // Reset for next cycle
             document.getElementById('breakScreen').style.display = 'none';
             document.getElementById('mainScreen').style.display = 'block';
             document.getElementById('waterCheckbox').checked = false;
@@ -396,10 +399,6 @@
             document.getElementById('restartBtn').disabled = true;
             
             timeLeft = 50 * 60;
-            // Don't reset elapsedSeconds fully to keep "Daily Cumulative Risk" visual?
-            // Or reset risk? Let's keep risk high to encourage stopping for the day eventually.
-            // For this version, let's keep accumulating risk.
-            
             startSystemLogicOnly();
         }
 
@@ -411,6 +410,18 @@
                 updateRisk();
                 if (timeLeft <= 0) triggerBreak();
             }, 1000);
+        }
+
+        // MINI MODE (Pop-out Window)
+        function openMiniMode() {
+            // 現在のURLを小さなウィンドウで開く
+            const w = 400;
+            const h = 650;
+            const left = (screen.width / 2) - (w / 2);
+            const top = (screen.height / 2) - (h / 2);
+            
+            window.open(window.location.href, 'SystemZeroMini', 
+                `width=${w},height=${h},top=${top},left=${left},toolbar=no,menubar=no,scrollbars=yes,resizable=yes`);
         }
 
     </script>
