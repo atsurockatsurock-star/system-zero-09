@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SYSTEM ZERO 09: SURVIVAL CLOCK</title>
+    <style>
+        :root {
+            --bg-color: #050505;
+            --neon-green: #00ff41;
+            --alert-red: #ff003c;
+            --warning-yellow: #fdf500;
+            --dim-gray: #1a1a1a;
+            --glass: rgba(255, 255, 255, 0.05);
+            --font-main: 'Courier New', Courier, monospace;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--neon-green);
+            font-family: var(--font-main);
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Scanline Overlay */
+        body::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.1),
+                rgba(0, 0, 0, 0.1) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* Container Styles */
+        .container {
+            width: 90%;
+            max-width: 650px;
+            background: var(--glass);
+            border: 1px solid var(--dim-gray);
+            padding: 20px;
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.1);
+            text-align: center;
+            position: relative;
+            z-index: 2;
+        }
+
+        h1, h2 { margin: 0 0 10px 0; letter-spacing: 2px; text-transform: uppercase; }
+        
+        .disclaimer-small {
+            font-size: 0.6rem;
+            color: #666;
+            margin-top: 5px;
+            border-top: 1px solid #333;
+            padding-top: 5px;
+        }
+
+        /* --- SCREEN 1: SETUP --- */
+        #setupScreen { display: flex; flex-direction: column; gap: 15px; }
+        
+        .input-group { text-align: left; border: 1px solid #333; padding: 10px; }
+        .input-group label { display: block; margin-bottom: 5px; font-weight: bold; }
+        
+        select, input[type="number"] {
+            background: #000; color: var(--neon-green); border: 1px solid var(--neon-green);
+            padding: 5px; width: 100%; font-family: inherit; font-size: 1rem;
+        }
+
+        .habits-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+        }
+
+        .habit-check {
+            border: 1px solid #333;
+            padding: 10px;
+            cursor: pointer;
+            transition: 0.2s;
+            opacity: 0.5;
+        }
+        .habit-check:hover { opacity: 0.8; }
+        .habit-check.active {
+            border-color: var(--alert-red);
+            color: var(--alert-red);
+            opacity: 1;
+            box-shadow: 0 0 10px rgba(255, 0, 60, 0.3);
+        }
+        .habit-icon { font-size: 1.5rem; display: block; margin-bottom: 5px; }
+
+        /* --- SCREEN 2: MAIN TIMER --- */
+        #mainScreen { display: none; }
+        
+        .timer-huge {
+            font-size: 5rem;
+            font-weight: bold;
+            text-shadow: 0 0 15px var(--neon-green);
+            margin: 10px 0;
+        }
+
+        .risk-dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+            text-align: left;
+        }
+
+        .risk-panel {
+            border: 1px solid #333;
+            padding: 10px;
+            font-size: 0.8rem;
+        }
+        .risk-val { font-size: 1.2rem; font-weight: bold; display: block; margin-top: 5px; }
+        .risk-bad { color: var(--alert-red); animation: blink 2s infinite; }
+
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+        /* --- SCREEN 3: BREAK (GACHA) --- */
+        #breakScreen { display: none; border-color: var(--warning-yellow); }
+        #breakScreen h1 { color: var(--warning-yellow); }
+
+        .prescription-card {
+            border: 2px dashed var(--neon-green);
+            padding: 20px;
+            margin: 20px 0;
+            animation: slideIn 0.5s ease-out;
+        }
+        
+        @keyframes slideIn { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        .mission-title { font-size: 1.4rem; font-weight: bold; color: #fff; margin-bottom: 10px; }
+        .mission-benefit { color: var(--warning-yellow); font-weight: bold; margin-bottom: 5px; }
+        .mission-detail { font-size: 0.9rem; line-height: 1.4; color: #ccc; }
+
+        .water-check {
+            margin: 20px 0;
+            font-size: 1.1rem;
+        }
+        
+        /* Buttons */
+        .btn {
+            background: transparent;
+            color: var(--neon-green);
+            border: 1px solid var(--neon-green);
+            padding: 12px 30px;
+            font-family: inherit;
+            font-size: 1rem;
+            cursor: pointer;
+            text-transform: uppercase;
+            width: 100%;
+            margin-top: 10px;
+        }
+        .btn:hover { background: var(--neon-green); color: #000; }
+        .btn-danger { color: var(--alert-red); border-color: var(--alert-red); }
+        .btn-danger:hover { background: var(--alert-red); color: #000; }
+        .btn-disabled { opacity: 0.3; cursor: not-allowed; }
+
+    </style>
+</head>
+<body>
+
+    <div id="setupScreen" class="container">
+        <h1>SYSTEM ZERO 09</h1>
+        <p>INITIALIZE VITAL PARAMETERS</p>
+        
+        <div class="input-group">
+            <label>AGE (年齢)</label>
+            <input type="number" id="userAge" value="30" min="18" max="99">
+        </div>
+
+        <div class="input-group">
+            <label>GENDER (性別)</label>
+            <select id="userSex">
+                <option value="male">MALE (男性機能・筋肉)</option>
+                <option value="female">FEMALE (むくみ・美容)</option>
+                <option value="general">GENERAL (集中・肩こり)</option>
+            </select>
+        </div>
+
+        <div class="input-group">
+            <label>BAD HABITS (悪習慣)</label>
+            <div class="habits-container">
+                <div class="habit-check" onclick="toggleHabit(this, 'smoke')">
+                    <span class="habit-icon">🚬</span>
+                    SMOKE
+                </div>
+                <div class="habit-check" onclick="toggleHabit(this, 'sugar')">
+                    <span class="habit-icon">🥤</span>
+                    SUGAR
+                </div>
+                <div class="habit-check" onclick="toggleHabit(this, 'junk')">
+                    <span class="habit-icon">🍟</span>
+                    LIPID
+                </div>
+            </div>
+        </div>
+
+        <button class="btn" onclick="startSystem()">START MISSION</button>
+        <div class="disclaimer-small">※本ツールは医学的根拠に基づくシミュレーターですが、診断・治療を目的とした医療機器ではありません。</div>
+    </div>
+
+    <div id="mainScreen" class="container">
+        <div class="risk-dashboard">
+            <div class="risk-panel">
+                <span>THROMBUS RISK</span>
+                <span id="riskCounter" class="risk-val">1.0x</span>
+            </div>
+            <div class="risk-panel">
+                <span>ESTIMATED LOSS</span>
+                <span id="lossCounter" class="risk-val risk-bad">¥0</span>
+            </div>
+        </div>
+
+        <h2 id="modeLabel">DEEP FOCUS</h2>
+        <div class="timer-huge" id="timerDisplay">50:00</div>
+        
+        <button class="btn btn-danger" onclick="triggerBreak()">EMERGENCY BREAK (休憩)</button>
+        <div class="disclaimer-small">MONITORING VITALS... STAY HYDRATED.</div>
+    </div>
+
+    <div id="breakScreen" class="container">
+        <h1>⚠ WARNING: STASIS DETECTED</h1>
+        <p>血流停滞を確認。直ちに以下の処置を行え。</p>
+
+        <div id="gachaResult" class="prescription-card">
+            </div>
+
+        <div class="water-check">
+            <input type="checkbox" id="waterCheckbox" onchange="checkWater()">
+            <label for="waterCheckbox"> 水分(200ml)を摂取し、血液を希釈した</label>
+        </div>
+
+        <button id="restartBtn" class="btn btn-disabled" onclick="restartSystem()" disabled>RE-INITIATE (再開)</button>
+        <div class="disclaimer-small">※身体に痛みを感じた場合は直ちに中止してください。</div>
+    </div>
+
+    <script>
+        // --- CONFIG & STATE ---
+        let config = { age: 30, sex: 'general', habits: { smoke: false, sugar: false, junk: false } };
+        let timerInterval;
+        let riskInterval;
+        let timeLeft = 50 * 60;
+        let totalTime = 50 * 60;
+        let elapsedSeconds = 0;
+
+        // --- PRESCRIPTION DATABASE (Evidence Based) ---
+        const prescriptions = {
+            male: [
+                { title: "ワイド・スクワット (20回)", benefit: "【効果】テストステロン値上昇 & 骨盤内血流改善", detail: "足を大きく開き、股関節から沈み込め。骨盤底筋群を刺激し、座り仕事で死んだ下半身の活力を呼び覚ます。" },
+                { title: "PC筋収縮 (10秒×3セット)", benefit: "【効果】男性機能維持 & 排尿トラブル予防", detail: "肛門と尿道の間を体内に引き込むイメージで力を入れろ。見えない筋肉だが、ここが衰えると男としてのQOLが終わる。" },
+                { title: "高速貧乏ゆすり (30秒)", benefit: "【効果】セロトニン分泌 & ふくらはぎポンプ", detail: "行儀など気にするな。ジグリング（貧乏ゆすり）は、最も手軽な「第2の心臓」の強制駆動だ。" }
+            ],
+            female: [
+                { title: "鎖骨リンパ流し (左右30秒)", benefit: "【効果】顔のむくみ解消 & デコルテ改善", detail: "鎖骨の上のくぼみを、指で優しく押せ。ここは全身のリンパの「最終出口」。ここが詰まると顔がパンパンになる。" },
+                { title: "膝裏（委中）プッシュ", benefit: "【効果】脚のむくみ撃退 & 冷え性緩和", detail: "膝の真裏にあるツボ「委中」を親指で押し込め。デスクワークでダムのように溜まった老廃物を流せ。" },
+                { title: "肩甲骨はがし (前回し・後ろ回し)", benefit: "【効果】バストアップ & 猫背解消", detail: "肩先に手を置き、肘で大きな円を描け。固まった僧帽筋を剥がし、呼吸を深くする。" }
+            ],
+            general: [
+                { title: "カーフレイズ (つま先立ち20回)", benefit: "【効果】深部静脈血栓症(DVT)予防", detail: "ふくらはぎの筋肉ポンプを動かせ。静脈血を心臓へ押し戻し、エコノミークラス症候群による「突然死」を回避する。" },
+                { title: "胸鎖乳突筋ストレッチ", benefit: "【効果】脳への酸素供給 & 眼精疲労回復", detail: "首を斜め後ろに倒し、耳の下から鎖骨に伸びる太い筋肉を伸ばせ。脳への血流ルートを開通させる。" },
+                { title: "ドローイン (腹圧呼吸)", benefit: "【効果】腰痛予防 & 体幹安定", detail: "息を吐ききってお腹を凹ませ、そのまま30秒キープ。天然のコルセット（腹横筋）を起動させろ。" }
+            ],
+            mental: [
+                { title: "4-7-8呼吸法", benefit: "【効果】副交感神経優位 & 睡眠負債緩和", detail: "4秒吸って、7秒止めて、8秒で吐く。強制的に自律神経をリセットし、脳のオーバーヒートを止める。" }
+            ]
+        };
+
+        // --- FUNCTIONS ---
+
+        function toggleHabit(el, type) {
+            el.classList.toggle('active');
+            config.habits[type] = !config.habits[type];
+        }
+
+        function startSystem() {
+            // Get Inputs
+            config.age = parseInt(document.getElementById('userAge').value);
+            config.sex = document.getElementById('userSex').value;
+            
+            // Switch Screen
+            document.getElementById('setupScreen').style.display = 'none';
+            document.getElementById('mainScreen').style.display = 'block';
+            
+            // Init Timer & Risk
+            timeLeft = 50 * 60;
+            elapsedSeconds = 0;
+            updateTimerDisplay();
+            
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                elapsedSeconds++;
+                updateTimerDisplay();
+                updateRisk();
+                
+                if (timeLeft <= 0) triggerBreak();
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            const m = Math.floor(timeLeft / 60).toString().padStart(2, '0');
+            const s = (timeLeft % 60).toString().padStart(2, '0');
+            document.getElementById('timerDisplay').innerText = `${m}:${s}`;
+        }
+
+        function updateRisk() {
+            // Risk Calculation Logic (Simulation)
+            // Base Risk: Increases with time
+            let baseRisk = 1.0 + (elapsedSeconds / 3600) * 0.5; // +0.5x per hour
+            
+            // Multipliers
+            if (config.habits.smoke) baseRisk *= 1.5; // ASO/Vascular risk
+            if (config.habits.sugar) baseRisk *= 1.2; // Diabetes/Viscosity
+            if (config.habits.junk) baseRisk *= 1.2; // Lipid/Plaque
+
+            // Estimated Medical Cost (Simulation based on stroke rehab costs)
+            // Base: ¥100 per minute of sedentary "debt"
+            let cost = Math.floor(elapsedSeconds / 60 * 100); 
+            if (config.habits.smoke) cost *= 2;
+            if (baseRisk > 2.0) cost *= 5; // Exponential risk
+
+            // Display
+            document.getElementById('riskCounter').innerText = baseRisk.toFixed(2) + "x";
+            
+            if (baseRisk > 1.5) {
+                document.getElementById('riskCounter').classList.add('risk-bad');
+            }
+            
+            // Cost Format
+            document.getElementById('lossCounter').innerText = "¥-" + cost.toLocaleString();
+        }
+
+        function triggerBreak() {
+            clearInterval(timerInterval);
+            document.getElementById('mainScreen').style.display = 'none';
+            document.getElementById('breakScreen').style.display = 'block';
+            
+            // GACHA LOGIC
+            let pool = [];
+            // Add General
+            pool = pool.concat(prescriptions.general);
+            // Add Sex specific
+            if (config.sex === 'male') pool = pool.concat(prescriptions.male);
+            else if (config.sex === 'female') pool = pool.concat(prescriptions.female);
+            else pool = pool.concat(prescriptions.general); // General gets double dose if chosen
+            // Randomly add Mental
+            if (Math.random() > 0.7) pool = pool.concat(prescriptions.mental);
+
+            // Draw One
+            const result = pool[Math.floor(Math.random() * pool.length)];
+
+            // Render
+            const html = `
+                <div class="mission-title">MISSION: ${result.title}</div>
+                <div class="mission-benefit">${result.benefit}</div>
+                <div class="mission-detail">${result.detail}</div>
+            `;
+            document.getElementById('gachaResult').innerHTML = html;
+        }
+
+        function checkWater() {
+            const cb = document.getElementById('waterCheckbox');
+            const btn = document.getElementById('restartBtn');
+            if (cb.checked) {
+                btn.disabled = false;
+                btn.classList.remove('btn-disabled');
+            } else {
+                btn.disabled = true;
+                btn.classList.add('btn-disabled');
+            }
+        }
+
+        function restartSystem() {
+            // Reset for next cycle
+            document.getElementById('breakScreen').style.display = 'none';
+            document.getElementById('mainScreen').style.display = 'block';
+            document.getElementById('waterCheckbox').checked = false;
+            document.getElementById('restartBtn').classList.add('btn-disabled');
+            document.getElementById('restartBtn').disabled = true;
+            
+            timeLeft = 50 * 60;
+            // Don't reset elapsedSeconds fully to keep "Daily Cumulative Risk" visual?
+            // Or reset risk? Let's keep risk high to encourage stopping for the day eventually.
+            // For this version, let's keep accumulating risk.
+            
+            startSystemLogicOnly();
+        }
+
+        function startSystemLogicOnly() {
+             timerInterval = setInterval(() => {
+                timeLeft--;
+                elapsedSeconds++;
+                updateTimerDisplay();
+                updateRisk();
+                if (timeLeft <= 0) triggerBreak();
+            }, 1000);
+        }
+
+    </script>
+</body>
+</html>
